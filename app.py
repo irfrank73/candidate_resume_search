@@ -344,11 +344,11 @@ for filename, resume in resumes.items():
         or None
     )
 
-    summary = (
-        resume.get("professional_summary")
-        or resume.get("summary")
-        or ""
-    )
+    # summary = (
+    #     resume.get("professional_summary")
+    #     or resume.get("summary")
+    #     or ""
+    # )
 
     experience = resume.get("employment_history") or []
     education = resume.get("education") or []
@@ -411,7 +411,7 @@ for filename, resume in resumes.items():
         "email": personal.get("email"),
         "phone": personal.get("phone"),
         "linkedin": personal.get("linkedin"),
-        "summary": get_text(summary),
+        # "summary": get_text(summary),
         "employer": employer,
         "title": title,
         "years": years,
@@ -984,14 +984,14 @@ else:
                     or "Not specified"
                 )
 
-            # Professional summary
+            # # Professional summary
 
-            st.markdown("### Professional Summary")
+            # st.markdown("### Professional Summary")
 
-            st.write(
-                candidate["summary"]
-                or "No professional summary provided."
-            )
+            # st.write(
+            #     candidate["summary"]
+            #     or "No professional summary provided."
+            # )
 
             # Employment history
 
