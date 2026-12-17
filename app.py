@@ -3,7 +3,6 @@ import streamlit as st
 import pandas as pd
 import json
 import re
-import html
 import plotly.express as px
 from pathlib import Path
 
@@ -27,12 +26,12 @@ st.caption("Search, explore, and evaluate candidate profiles.")
 RESUME_DIR = Path("resumes")
 
 possible_json_paths = [
-    RESUME_DIR / "parsed_resumes_final.json",
-    Path("parsed_resumes_final.json"),
-    RESUME_DIR / "parsed_resumes_v3.json",
-    Path("parsed_resumes_v3.json"),
-    RESUME_DIR / "parsed_resumes.json",
-    Path("parsed_resumes.json")
+    RESUME_DIR / "parsed_resumes_finala.json",
+    Path("parsed_resumes_finala.json"),
+    RESUME_DIR / "parsed_resumes_v3a.json",
+    Path("parsed_resumes_v3a.json"),
+    RESUME_DIR / "parsed_resumesa.json",
+    Path("parsed_resumesa.json")
 ]
 
 DATA_FILE = next(
@@ -42,6 +41,8 @@ DATA_FILE = next(
 
 if DATA_FILE is None:
     raise FileNotFoundError("No parsed resume JSON file found.")
+
+print(f"Loading candidate data from: {DATA_FILE}")
 
 
 @st.cache_data
@@ -55,8 +56,17 @@ def load_resumes(json_path):
     return data if isinstance(data, dict) else {}
 
 
+if DATA_FILE is None:
+    st.error(
+        "Could not find a parsed resume JSON file. "
+        "Expected parsed_resumes_v3a.json or parsed_resumesa.json "
+        "in the project folder or resumes folder."
+    )
+    st.stop()
+
 resumes = load_resumes(str(DATA_FILE))
 
+# Display which JSON file Streamlit actually loaded
 st.caption(f"Resume data source: {DATA_FILE.resolve()}")
 
 if not resumes:
@@ -137,6 +147,7 @@ def find_resume_file(filename, candidate_name):
             continue
 
         for file in files:
+
             if normalize_filename(file.stem) == normalized:
                 return file
 
@@ -145,10 +156,11 @@ def find_resume_file(filename, candidate_name):
 
 def parse_experience(value):
 
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
+    if isinstance(value, (int, float)):
         return float(value)
 
     if isinstance(value, str):
+
         match = re.search(r"\d+(?:\.\d+)?", value)
 
         if match:
@@ -158,7 +170,6 @@ def parse_experience(value):
 
 
 def find_nested_values(obj, target_keys):
-
     results = []
 
     if isinstance(obj, dict):
@@ -167,6 +178,7 @@ def find_nested_values(obj, target_keys):
 
             if key.lower() in target_keys and value:
                 results.extend(get_list(value))
+
             else:
                 results.extend(
                     find_nested_values(value, target_keys)
@@ -200,6 +212,7 @@ def get_employment_location(job):
         value = job.get(key)
 
         if value:
+
             location = get_text(value).strip()
 
             if location:
@@ -214,7 +227,10 @@ def get_employment_location(job):
         if value:
             parts.append(get_text(value).strip())
 
-    return ", ".join(parts) if parts else None
+    if parts:
+        return ", ".join(parts)
+
+    return None
 
 
 def display_employment(job):
@@ -223,12 +239,7 @@ def display_employment(job):
         st.write(get_text(job))
         return
 
-    title = (
-        job.get("job_title")
-        or job.get("title")
-        or "Position not specified"
-    )
-
+    title = job.get("job_title") or "Position not specified"
     company = job.get("company") or "Organization not specified"
 
     start = job.get("start_date")
@@ -264,7 +275,7 @@ def display_employment(job):
 
     if accomplishments:
 
-        st.markdown("**Selected Accomplishments**")
+        metrics = []
 
         for accomplishment in accomplishments:
 
@@ -274,10 +285,17 @@ def display_employment(job):
                 value = accomplishment.get("value", "")
 
                 if metric or value:
-                    st.markdown(f"- **{metric}:** {value}")
+                    metrics.append(f"**{metric}:** {value}")
 
             else:
-                st.markdown(f"- {get_text(accomplishment)}")
+                metrics.append(get_text(accomplishment))
+
+        if metrics:
+
+            st.markdown("**Selected Accomplishments**")
+
+            for metric in metrics:
+                st.markdown(f"- {metric}")
 
     st.divider()
 
@@ -288,11 +306,7 @@ def display_education(school):
         st.markdown(f"**{get_text(school)}**")
         return
 
-    institution = (
-        school.get("institution")
-        or "Institution not specified"
-    )
-
+    institution = school.get("institution") or "Institution not specified"
     degree = school.get("degree") or ""
     field = school.get("field_of_study") or ""
     graduation = school.get("graduation_date")
@@ -343,6 +357,12 @@ for filename, resume in resumes.items():
         or None
     )
 
+    # summary = (
+    #     resume.get("professional_summary")
+    #     or resume.get("summary")
+    #     or ""
+    # )
+
     experience = resume.get("employment_history") or []
     education = resume.get("education") or []
 
@@ -378,11 +398,7 @@ for filename, resume in resumes.items():
         current_role = {}
 
     employer = current_role.get("company") or "Not specified"
-    title = (
-        current_role.get("job_title")
-        or current_role.get("title")
-        or "Not specified"
-    )
+    title = current_role.get("job_title") or "Not specified"
 
     employment_location = get_employment_location(current_role)
 
@@ -408,6 +424,7 @@ for filename, resume in resumes.items():
         "email": personal.get("email"),
         "phone": personal.get("phone"),
         "linkedin": personal.get("linkedin"),
+        # "summary": get_text(summary),
         "employer": employer,
         "title": title,
         "years": years,
@@ -417,7 +434,6 @@ for filename, resume in resumes.items():
         "certifications": certifications,
         "experience": experience,
         "education": education,
-        "summary": resume.get("professional_summary"),
         "original_resume": original_resume,
         "searchable_text": get_text(resume).lower(),
         "raw": resume
@@ -451,9 +467,7 @@ col2.metric(
 col3.metric(
     "Industries",
     len(set(
-        industry
-        for items in df["industries"]
-        for industry in items
+        i for items in df["industries"] for i in items
     ))
 )
 
@@ -475,12 +489,11 @@ search_mode = st.radio(
     horizontal=True
 )
 
+# Shared candidate search
+
 search = st.text_input(
     "Keyword search",
-    placeholder=(
-        "Search names, employers, skills, education, "
-        "or resume keywords..."
-    )
+    placeholder="Search names, employers, skills, education, or resume keywords..."
 )
 
 
@@ -498,16 +511,20 @@ with st.sidebar:
     )
 
     all_industries = sorted(set(
-        item for items in df["industries"] for item in items
+        i for items in df["industries"] for i in items
     ))
 
     all_strategies = sorted(set(
-        item for items in df["strategies"] for item in items
+        s for items in df["strategies"] for s in items
     ))
 
     all_skills = sorted(set(
-        item for items in df["skills"] for item in items
+        s for items in df["skills"] for s in items
     ))
+
+    # --------------------------------------------------
+    # MODE A: REQUISITION SEARCH
+    # --------------------------------------------------
 
     if search_mode == "Search by requisition":
 
@@ -516,6 +533,7 @@ with st.sidebar:
         )
 
         st.divider()
+
         st.subheader("Requisition")
 
         job_title = st.text_input(
@@ -524,6 +542,7 @@ with st.sidebar:
         )
 
         st.divider()
+
         st.markdown("### Must-have criteria")
 
         st.caption(
@@ -531,23 +550,10 @@ with st.sidebar:
             "Multiple selections within a category use OR logic."
         )
 
-        st.markdown("**Required Experience**")
-
-        required_min_years = st.number_input(
-            "Minimum Years of Experience",
-            min_value=0.0,
-            max_value=50.0,
-            value=0.0,
-            step=0.5,
-            help=(
-                "Candidates below this minimum are excluded. "
-                "Set to 0 if there is no minimum experience requirement."
-            )
-        )
-
         required_locations = st.multiselect(
             "Required Location",
-            locations
+            locations,
+            help="Candidates must be located in at least one selected location."
         )
 
         required_industries = st.multiselect(
@@ -561,25 +567,12 @@ with st.sidebar:
         )
 
         st.divider()
+
         st.markdown("### Preferred criteria")
 
         st.caption(
             "Candidates receive relevance points for each preferred "
             "qualification they match. These do not exclude anyone."
-        )
-
-        st.markdown("**Preferred Experience**")
-
-        preferred_min_years = st.number_input(
-            "Preferred Minimum Years of Experience",
-            min_value=0.0,
-            max_value=50.0,
-            value=0.0,
-            step=0.5,
-            help=(
-                "Candidates meeting this threshold receive an additional "
-                "relevance point. Candidates below it remain eligible."
-            )
         )
 
         preferred_industries = st.multiselect(
@@ -601,6 +594,10 @@ with st.sidebar:
             "Additional Preferred Keywords",
             placeholder="e.g. Python, financial modeling"
         )
+
+    # --------------------------------------------------
+    # MODE B: GENERAL CANDIDATE EXPLORATION
+    # --------------------------------------------------
 
     else:
 
@@ -645,10 +642,12 @@ with st.sidebar:
 
 
 # ==================================================
-# 8. APPLY KEYWORD SEARCH
+# 8. APPLY SEARCH AND FILTERS
 # ==================================================
 
 filtered = df.copy()
+
+# Shared keyword search
 
 if search:
 
@@ -670,7 +669,7 @@ if search:
 
 
 # ==================================================
-# 9. REQUISITION MATCHING AND FILTERING
+# 9. REQUISITION MATCHING
 # ==================================================
 
 def matches_any(candidate_values, selected_values):
@@ -692,122 +691,124 @@ def get_preferred_matches(candidate):
 
     matched = []
 
-    # Preferred experience
-    if preferred_min_years > 0:
+    # Industry matches
 
-        if (
-            pd.notna(candidate["years"])
-            and candidate["years"] >= preferred_min_years
-        ):
-            matched.append(
-                f"Experience: {preferred_min_years:g}+ years"
-            )
-
-    # Preferred industries
     for item in preferred_industries:
 
         if matches_any(candidate["industries"], [item]):
             matched.append(f"Industry: {item}")
 
-    # Preferred strategies
+    # Strategy matches
+
     for item in preferred_strategies:
 
         if matches_any(candidate["strategies"], [item]):
             matched.append(f"Strategy: {item}")
 
-    # Preferred skills
+    # Skills matches
+
     for item in preferred_skills:
 
         if matches_any(candidate["skills"], [item]):
             matched.append(f"Skill: {item}")
 
-    # Additional preferred keywords
-    keywords = [
-        x.strip()
-        for x in preferred_keywords.split(",")
-        if x.strip()
-    ]
+    # Free-text preferred keywords
 
-    for keyword in keywords:
+    if preferred_keywords.strip():
 
-        if normalize(keyword) in candidate["searchable_text"]:
-            matched.append(f"Keyword: {keyword}")
+        keywords = [
+            x.strip()
+            for x in preferred_keywords.split(",")
+            if x.strip()
+        ]
+
+        for keyword in keywords:
+
+            if normalize(keyword) in candidate["searchable_text"]:
+                matched.append(f"Keyword: {keyword}")
 
     return matched
 
 
 if search_mode == "Search by requisition":
 
-    # Required experience
-    if required_min_years > 0:
+    # MUST-HAVE: LOCATION
 
-        filtered = filtered[
-            filtered["years"].notna()
-            & (filtered["years"] >= required_min_years)
-        ]
-
-    # Required location
     if required_locations:
 
         filtered = filtered[
             filtered["location"].apply(
-                lambda x: matches_any([x], required_locations)
+                lambda x: matches_any(
+                    [x],
+                    required_locations
+                )
             )
         ]
 
-    # Required industry
+    # MUST-HAVE: INDUSTRY
+
     if required_industries:
 
         filtered = filtered[
             filtered["industries"].apply(
-                lambda x: matches_any(x, required_industries)
+                lambda x: matches_any(
+                    x,
+                    required_industries
+                )
             )
         ]
 
-    # Required investment strategy
+    # MUST-HAVE: INVESTMENT STRATEGY
+
     if required_strategies:
 
         filtered = filtered[
             filtered["strategies"].apply(
-                lambda x: matches_any(x, required_strategies)
+                lambda x: matches_any(
+                    x,
+                    required_strategies
+                )
             )
         ]
 
-    # Preferred qualification scoring
-    preferred_keyword_list = [
-        x.strip()
-        for x in preferred_keywords.split(",")
-        if x.strip()
-    ]
+    # PREFERRED QUALIFICATION MATCHING
 
     preferred_total = (
         len(preferred_industries)
         + len(preferred_strategies)
         + len(preferred_skills)
-        + len(preferred_keyword_list)
-        + (1 if preferred_min_years > 0 else 0)
+        + len([
+            x.strip()
+            for x in preferred_keywords.split(",")
+            if x.strip()
+        ])
     )
 
     filtered = filtered.copy()
 
-    filtered["match_reasons"] = filtered.apply(
-        get_preferred_matches,
-        axis=1
-    )
+    # Handle zero search results without raising a pandas error.
+    if filtered.empty:
+        filtered["match_reasons"] = pd.Series(
+            index=filtered.index,
+            dtype="object"
+        )
+        filtered["match_score"] = pd.Series(
+            index=filtered.index,
+            dtype="int64"
+        )
+    else:
+        filtered["match_reasons"] = filtered.apply(
+            get_preferred_matches,
+            axis=1
+        )
 
-    filtered["preferred_match_count"] = (
-        filtered["match_reasons"].apply(len)
-    )
+        filtered["match_score"] = filtered["match_reasons"].apply(len)
 
-    filtered["preferred_total"] = preferred_total
+    # Sort by relevance, then candidate name
 
-    filtered["match_score"] = filtered["preferred_match_count"]
-
-    # Sort by preferred match score, then experience, then name
     filtered = filtered.sort_values(
-        ["match_score", "years", "name"],
-        ascending=[False, False, True],
-        na_position="last"
+        ["match_score", "name"],
+        ascending=[False, True]
     )
 
     if job_title:
@@ -815,13 +816,13 @@ if search_mode == "Search by requisition":
 
     st.caption(
         "Candidates meeting all selected must-have criteria, "
-        "ranked by preferred qualifications matched. "
-        "Experience is used as a secondary ranking criterion."
+        "sorted by preferred qualifications matched."
     )
 
 else:
 
-    # General exploration filters
+    # GENERAL EXPLORATION FILTERS
+
     if selected_locations:
 
         filtered = filtered[
@@ -832,7 +833,10 @@ else:
 
         filtered = filtered[
             filtered["industries"].apply(
-                lambda x: matches_any(x, selected_industries)
+                lambda x: matches_any(
+                    x,
+                    selected_industries
+                )
             )
         ]
 
@@ -840,15 +844,17 @@ else:
 
         filtered = filtered[
             filtered["strategies"].apply(
-                lambda x: matches_any(x, selected_strategies)
+                lambda x: matches_any(
+                    x,
+                    selected_strategies
+                )
             )
         ]
 
     if min_years > 0:
 
         filtered = filtered[
-            filtered["years"].notna()
-            & (filtered["years"].round() >= min_years)
+            filtered["years"].round().fillna(-1) >= min_years
         ]
 
     filtered = filtered.sort_values("name")
@@ -858,264 +864,219 @@ else:
 # 10. CANDIDATE RESULTS
 # ==================================================
 
-st.subheader("Candidate Results")
+st.write(f"**{len(filtered)} candidates found**")
 
-st.write(
-    f"Found **{len(filtered)} candidates** matching your search."
-)
+if search_mode == "Search by requisition" and preferred_total > 0:
+
+    st.caption(
+        f"Relevance is based on {preferred_total} preferred qualifications. "
+        "A candidate can still be a good fit without matching every preference."
+    )
+
 
 if filtered.empty:
 
-    st.info("No candidates match the selected criteria.")
+    st.info(
+        "No candidates match your search criteria. "
+        "Consider relaxing your must-have requirements."
+    )
 
 else:
 
-    for index, candidate in filtered.iterrows():
+    for _, candidate in filtered.iterrows():
 
-        name = str(candidate.get("name") or "Unknown Candidate")
-        employer = str(candidate.get("employer") or "No employer")
+        # Build candidate heading
 
-        years = candidate.get("years")
+        if search_mode == "Search by requisition" and preferred_total > 0:
 
-        if pd.notna(years):
-            years = float(years)
-        else:
-            years = None
-
-        # ------------------------------------------
-        # CANDIDATE CARD
-        # ------------------------------------------
-
-        with st.container(border=True):
-
-            # Candidate header only; no always-visible status badges
-            st.markdown(
-                f"### 👤 {name} — {employer}"
+            heading = (
+                f"👤 {candidate['name']} — {candidate['employer']} "
+                f"· {candidate['match_score']}/{preferred_total} preferred"
             )
 
-            # --------------------------------------
-            # FULL CANDIDATE PROFILE
-            # --------------------------------------
+        else:
 
-            with st.expander(
-                "View full candidate profile",
-                expanded=False
-            ):
+            heading = (
+                f"👤 {candidate['name']} — {candidate['employer']}"
+            )
 
-                # Contact information
-                st.markdown("#### Contact Information")
+        with st.expander(
+            heading,
+            expanded=False
+        ):
 
-                contact_col1, contact_col2 = st.columns(2)
+            # Requisition match explanation
 
-                with contact_col1:
+            if search_mode == "Search by requisition":
 
-                    st.write(
-                        f"**Location:** {candidate.get('location') or 'Not available'}"
-                    )
+                st.markdown("### Requisition Match")
 
-                    st.write(
-                        f"**Location source:** {candidate.get('location_source') or 'Not available'}"
-                    )
-
-                    st.write(
-                        f"**Email:** {candidate.get('email') or 'Not available'}"
-                    )
-
-                    st.write(
-                        f"**Phone:** {candidate.get('phone') or 'Not available'}"
-                    )
-
-                with contact_col2:
-
-                    st.write(
-                        f"**LinkedIn:** {candidate.get('linkedin') or 'Not available'}"
-                    )
-
-                    st.write(
-                        f"**Current Employer:** {employer}"
-                    )
-
-                    st.write(
-                        f"**Current Title:** {candidate.get('title') or 'Not available'}"
-                    )
-
-                # Industries
-                st.markdown("#### Industries")
-
-                industries = candidate.get("industries", [])
-
-                if industries:
-                    st.write(
-                        ", ".join(str(industry) for industry in industries)
-                    )
-                else:
-                    st.write("No industry information available.")
-
-                # Investment strategies
-                st.markdown("#### Investment Strategies")
-
-                strategies = candidate.get("strategies", [])
-
-                if strategies:
-                    st.write(
-                        ", ".join(str(strategy) for strategy in strategies)
-                    )
-                else:
-                    st.write(
-                        "No investment strategy information available."
-                    )
-
-                # Professional summary
-                summary = candidate.get("summary")
-
-                if isinstance(summary, str) and summary.strip():
-
-                    st.markdown("#### Professional Summary")
-                    st.write(summary)
-
-                # Experience
-                st.markdown("#### Professional Experience")
-
-                if years is not None:
-                    st.write(
-                        f"**Approximate Years of Experience:** {round(years)}"
-                    )
-                else:
-                    st.write(
-                        "**Approximate Years of Experience:** Not available"
-                    )
-
-                experience = candidate.get("experience", [])
-
-                if isinstance(experience, list) and experience:
-
-                    for job in experience:
-                        display_employment(job)
-
-                else:
-
-                    st.write("No employment history available.")
-
-                # Education
-                st.markdown("#### Education")
-
-                education = candidate.get("education", [])
-
-                if isinstance(education, list) and education:
-
-                    for school in education:
-                        display_education(school)
-
-                else:
-
-                    st.write("No education information available.")
-
-                # Skills
-                st.markdown("#### Skills")
-
-                skills = candidate.get("skills", [])
-
-                if skills:
-                    st.write(", ".join(str(skill) for skill in skills))
-                else:
-                    st.write("No skills available.")
-
-                # Certifications
-                st.markdown("#### Certifications")
-
-                certifications = candidate.get("certifications", [])
-
-                if certifications:
-                    st.write(
-                        ", ".join(str(cert) for cert in certifications)
-                    )
-                else:
-                    st.write("No certifications available.")
-
-                # Requisition match details
-                if search_mode == "Search by requisition":
-
-                    st.markdown("#### Requisition Match")
-
-                    if required_min_years > 0:
-                        st.write(
-                            f"**Required experience:** "
-                            f"{required_min_years:g}+ years"
-                        )
-                    else:
-                        st.write("**Required experience:** No minimum")
-
-                    if preferred_min_years > 0:
-                        st.write(
-                            f"**Preferred experience:** "
-                            f"{preferred_min_years:g}+ years"
-                        )
-                    else:
-                        st.write(
-                            "**Preferred experience:** Not specified"
-                        )
-
-                    preferred_matches = int(
-                        candidate.get("preferred_match_count", 0)
-                    )
-
-                    preferred_total_for_candidate = int(
-                        candidate.get("preferred_total", 0)
-                    )
-
-                    match_reasons = candidate.get("match_reasons", [])
+                if preferred_total > 0:
 
                     st.write(
                         f"**Preferred qualifications matched:** "
-                        f"{preferred_matches}/{preferred_total_for_candidate}"
+                        f"{candidate['match_score']} of {preferred_total}"
                     )
 
-                    if match_reasons:
+                    if candidate["match_reasons"]:
 
-                        st.write("**Matched qualifications:**")
-
-                        for reason in match_reasons:
-                            st.markdown(f"- {reason}")
-
-                    else:
-
-                        st.write("No preferred qualifications matched.")
-
-                # Original resume download
-                resume_path = candidate.get("original_resume")
-
-                if resume_path is not None:
-
-                    resume_file = Path(resume_path)
-
-                    if resume_file.exists() and resume_file.is_file():
-
-                        with open(resume_file, "rb") as file:
-                            resume_bytes = file.read()
-
-                        if resume_file.suffix.lower() == ".pdf":
-                            mime_type = "application/pdf"
-
-                        elif resume_file.suffix.lower() == ".docx":
-                            mime_type = (
-                                "application/vnd.openxmlformats-officedocument."
-                                "wordprocessingml.document"
-                            )
-
-                        else:
-                            mime_type = "application/octet-stream"
-
-                        st.download_button(
-                            label="Download Original Resume",
-                            data=resume_bytes,
-                            file_name=resume_file.name,
-                            mime=mime_type,
-                            key=f"download_{index}_{candidate.get('filename', name)}"
+                        st.success(
+                            "Matched: "
+                            + " · ".join(candidate["match_reasons"])
                         )
 
                     else:
 
-                        st.caption("Original resume file not found.")
+                        st.caption(
+                            "No preferred qualifications matched. "
+                            "This candidate still meets the selected "
+                            "must-have criteria."
+                        )
+
+                else:
+
+                    st.caption(
+                        "This candidate meets the selected must-have "
+                        "criteria. No preferred criteria were specified."
+                    )
+
+                st.divider()
+
+            # Candidate contact information
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+
+                st.markdown("**Professional Location**")
+                st.write(candidate["location"])
+
+                st.caption(
+                    f"Source: {candidate['location_source']}"
+                )
+
+                st.markdown("**Current / Most Recent Role**")
+                st.write(candidate["title"])
+
+                st.markdown("**Employer**")
+                st.write(candidate["employer"])
+
+                st.markdown("**Years of Experience**")
+
+                st.write(
+                    f"{round(candidate['years']):.0f} years"
+                    if pd.notna(candidate["years"])
+                    else "Not specified"
+                )
+
+            with col2:
+
+                if candidate["email"]:
+                    st.markdown("**Email**")
+                    st.write(candidate["email"])
+
+                if candidate["phone"]:
+                    st.markdown("**Phone**")
+                    st.write(candidate["phone"])
+
+                if candidate["linkedin"]:
+                    st.markdown("**LinkedIn**")
+                    st.write(candidate["linkedin"])
+
+                st.markdown("**Industries**")
+
+                st.write(
+                    ", ".join(candidate["industries"])
+                    or "Not specified"
+                )
+
+                st.markdown("**Investment Strategies**")
+
+                st.write(
+                    ", ".join(candidate["strategies"])
+                    or "Not specified"
+                )
+
+            # Employment history
+
+            st.markdown("### Employment History")
+
+            if candidate["experience"]:
+
+                for job in candidate["experience"]:
+                    display_employment(job)
+
+            else:
+
+                st.write("No employment history available.")
+
+            # Education
+
+            st.markdown("### Education")
+
+            if candidate["education"]:
+
+                for school in candidate["education"]:
+                    display_education(school)
+                    st.divider()
+
+            else:
+
+                st.write("No education information available.")
+
+            # Skills
+
+            st.markdown("### Skills")
+
+            if candidate["skills"]:
+                st.write(" · ".join(candidate["skills"]))
+
+            else:
+                st.write("No skills specified.")
+
+            # Certifications
+
+            st.markdown("### Certifications")
+
+            if candidate["certifications"]:
+                st.write(" · ".join(candidate["certifications"]))
+
+            else:
+                st.write("No certifications specified.")
+
+            # Original resume download
+
+            st.markdown("### Original Resume")
+
+            resume_path = candidate["original_resume"]
+
+            if resume_path and resume_path.exists():
+
+                mime_type = (
+                    "application/pdf"
+                    if resume_path.suffix.lower() == ".pdf"
+                    else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                )
+
+                with open(resume_path, "rb") as resume_file:
+
+                    st.download_button(
+                        label=(
+                            f"Download Resume "
+                            f"({resume_path.suffix.upper().replace('.', '')})"
+                        ),
+                        data=resume_file.read(),
+                        file_name=resume_path.name,
+                        mime=mime_type,
+                        key=f"download_{normalize_filename(candidate['filename'])}"
+                    )
+
+            else:
+
+                st.warning(
+                    "Original resume file could not be matched. "
+                    "Check the filename in the resumes folder."
+                )
 
 
 # ==================================================
@@ -1151,7 +1112,8 @@ base_layout = {
 CHART_BLUE = "#0875C9"
 
 
-# Geography chart
+# Geography
+
 with chart1:
 
     st.markdown("**Candidates by Professional Geography**")
@@ -1171,7 +1133,10 @@ with chart1:
             x=location_counts.values,
             y=location_counts.index,
             orientation="h",
-            labels={"x": "", "y": ""},
+            labels={
+                "x": "",
+                "y": ""
+            },
             text=location_counts.values
         )
 
@@ -1214,7 +1179,8 @@ with chart1:
         st.info("No location data available.")
 
 
-# Industry chart
+# Industry
+
 with chart2:
 
     st.markdown("**Number of Candidates with Experience by Industry**")
@@ -1231,7 +1197,10 @@ with chart2:
             x=industry_counts.values,
             y=industry_counts.index,
             orientation="h",
-            labels={"x": "", "y": ""},
+            labels={
+                "x": "",
+                "y": ""
+            },
             text=industry_counts.values
         )
 
