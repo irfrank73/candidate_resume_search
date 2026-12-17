@@ -26,14 +26,23 @@ st.caption("Search, explore, and evaluate candidate profiles.")
 RESUME_DIR = Path("resumes")
 
 possible_json_paths = [
-    Path("parsed_resumes.json"),
-    RESUME_DIR / "parsed_resumes.json"
+    RESUME_DIR / "parsed_resumes_final.json",
+    Path("parsed_resumes_final.json"),
+    RESUME_DIR / "parsed_resumes_v3.json",
+    Path("parsed_resumes_v3.json"),
+    RESUME_DIR / "parsed_resumes.json",
+    Path("parsed_resumes.json")
 ]
 
 DATA_FILE = next(
-    (p for p in possible_json_paths if p.exists()),
+    (path for path in possible_json_paths if path.exists()),
     None
 )
+
+if DATA_FILE is None:
+    raise FileNotFoundError("No parsed resume JSON file found.")
+
+print(f"Loading candidate data from: {DATA_FILE}")
 
 
 @st.cache_data
@@ -49,12 +58,16 @@ def load_resumes(json_path):
 
 if DATA_FILE is None:
     st.error(
-        "Could not find parsed_resumes.json. "
-        "Place it in the project folder or resumes folder."
+        "Could not find a parsed resume JSON file. "
+        "Expected parsed_resumes_v3.json or parsed_resumes.json "
+        "in the project folder or resumes folder."
     )
     st.stop()
 
 resumes = load_resumes(str(DATA_FILE))
+
+# Display which JSON file Streamlit actually loaded
+st.caption(f"Resume data source: {DATA_FILE.resolve()}")
 
 if not resumes:
     st.info("No candidate records found in the JSON file.")
@@ -621,7 +634,7 @@ with st.sidebar:
         else:
 
             min_years = st.slider(
-                "Minimum Years of Experience",
+                "Minimum Approximate Years of Experience",
                 min_value=0,
                 max_value=max(1, int(known_experience.max())),
                 value=0
@@ -841,7 +854,7 @@ else:
     if min_years > 0:
 
         filtered = filtered[
-            filtered["years"].fillna(-1) >= min_years
+            filtered["years"].round().fillna(-1) >= min_years
         ]
 
     filtered = filtered.sort_values("name")
@@ -951,7 +964,7 @@ else:
                 st.markdown("**Years of Experience**")
 
                 st.write(
-                    candidate["years"]
+                    f"{round(candidate['years']):.0f} years"
                     if pd.notna(candidate["years"])
                     else "Not specified"
                 )
