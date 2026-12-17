@@ -26,6 +26,8 @@ st.caption("Search, explore, and evaluate candidate profiles.")
 RESUME_DIR = Path("resumes")
 
 possible_json_paths = [
+    RESUME_DIR / "parsed_resumes_final.json",
+    Path("parsed_resumes_final.json"),
     RESUME_DIR / "parsed_resumes_v3.json",
     Path("parsed_resumes_v3.json"),
     RESUME_DIR / "parsed_resumes.json",
@@ -33,9 +35,14 @@ possible_json_paths = [
 ]
 
 DATA_FILE = next(
-    (p for p in possible_json_paths if p.exists()),
+    (path for path in possible_json_paths if path.exists()),
     None
 )
+
+if DATA_FILE is None:
+    raise FileNotFoundError("No parsed resume JSON file found.")
+
+print(f"Loading candidate data from: {DATA_FILE}")
 
 
 @st.cache_data
