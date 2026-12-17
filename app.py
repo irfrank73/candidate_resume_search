@@ -529,7 +529,7 @@ with st.sidebar:
     if search_mode == "Search by requisition":
 
         st.caption(
-            "Define the role's must-have and preferred qualifications."
+            "Define the role's required and preferred qualifications."
         )
 
         st.divider()
@@ -543,7 +543,7 @@ with st.sidebar:
 
         st.divider()
 
-        st.markdown("### Must-have criteria")
+        st.markdown("### Required qualifications")
 
         st.caption(
             "Candidates must match each category selected below. "
@@ -561,6 +561,19 @@ with st.sidebar:
             all_industries
         )
 
+        required_skills = st.multiselect(
+            "Required Skills",
+            all_skills
+        )
+
+        required_years = st.number_input(
+            "Required Years of Experience",
+            min_value=0,
+            value=0,
+            step=1,
+            help="Minimum years of experience required. Leave at 0 for no requirement."
+        )
+
         required_strategies = st.multiselect(
             "Required Investment Strategy",
             all_strategies
@@ -568,11 +581,16 @@ with st.sidebar:
 
         st.divider()
 
-        st.markdown("### Preferred criteria")
+        st.markdown("### Preferred qualifications")
 
         st.caption(
             "Candidates receive relevance points for each preferred "
             "qualification they match. These do not exclude anyone."
+        )
+
+        preferred_locations = st.multiselect(
+            "Preferred Location",
+            locations
         )
 
         preferred_industries = st.multiselect(
@@ -580,14 +598,22 @@ with st.sidebar:
             all_industries
         )
 
-        preferred_strategies = st.multiselect(
-            "Preferred Investment Strategy",
-            all_strategies
-        )
-
         preferred_skills = st.multiselect(
             "Preferred Skills",
             all_skills
+        )
+
+        preferred_years = st.number_input(
+            "Preferred Years of Experience",
+            min_value=0,
+            value=0,
+            step=1,
+            help="Preferred minimum years of experience. Leave at 0 for no preference."
+        )
+
+        preferred_strategies = st.multiselect(
+            "Preferred Investment Strategy",
+            all_strategies
         )
 
         preferred_keywords = st.text_input(
@@ -691,28 +717,46 @@ def get_preferred_matches(candidate):
 
     matched = []
 
-    # Industry matches
+    # PREFERRED: LOCATION
+
+    for item in preferred_locations:
+
+        if matches_any([candidate["location"]], [item]):
+            matched.append(f"Location: {item}")
+
+    # PREFERRED: INDUSTRY
 
     for item in preferred_industries:
 
         if matches_any(candidate["industries"], [item]):
             matched.append(f"Industry: {item}")
 
-    # Strategy matches
-
-    for item in preferred_strategies:
-
-        if matches_any(candidate["strategies"], [item]):
-            matched.append(f"Strategy: {item}")
-
-    # Skills matches
+    # PREFERRED: SKILLS
 
     for item in preferred_skills:
 
         if matches_any(candidate["skills"], [item]):
             matched.append(f"Skill: {item}")
 
-    # Free-text preferred keywords
+    # PREFERRED: YEARS OF EXPERIENCE
+
+    if (
+        preferred_years > 0
+        and pd.notna(candidate["years"])
+        and candidate["years"] >= preferred_years
+    ):
+        matched.append(
+            f"Experience: {preferred_years}+ years"
+        )
+
+    # PREFERRED: INVESTMENT STRATEGY
+
+    for item in preferred_strategies:
+
+        if matches_any(candidate["strategies"], [item]):
+            matched.append(f"Strategy: {item}")
+
+    # ADDITIONAL PREFERRED KEYWORDS
 
     if preferred_keywords.strip():
 
@@ -732,7 +776,11 @@ def get_preferred_matches(candidate):
 
 if search_mode == "Search by requisition":
 
-    # MUST-HAVE: LOCATION
+    # --------------------------------------------------
+    # REQUIRED QUALIFICATIONS
+    # --------------------------------------------------
+
+    # REQUIRED: LOCATION
 
     if required_locations:
 
@@ -745,7 +793,7 @@ if search_mode == "Search by requisition":
             )
         ]
 
-    # MUST-HAVE: INDUSTRY
+    # REQUIRED: INDUSTRY
 
     if required_industries:
 
@@ -758,7 +806,29 @@ if search_mode == "Search by requisition":
             )
         ]
 
-    # MUST-HAVE: INVESTMENT STRATEGY
+    # REQUIRED: SKILLS
+
+    if required_skills:
+
+        filtered = filtered[
+            filtered["skills"].apply(
+                lambda x: matches_any(
+                    x,
+                    required_skills
+                )
+            )
+        ]
+
+    # REQUIRED: YEARS OF EXPERIENCE
+
+    if required_years > 0:
+
+        filtered = filtered[
+            filtered["years"].notna()
+            & (filtered["years"] >= required_years)
+        ]
+
+    # REQUIRED: INVESTMENT STRATEGY
 
     if required_strategies:
 
@@ -771,40 +841,53 @@ if search_mode == "Search by requisition":
             )
         ]
 
-    # PREFERRED QUALIFICATION MATCHING
+    # --------------------------------------------------
+    # PREFERRED QUALIFICATION SCORING
+    # --------------------------------------------------
+
+    preferred_keywords_list = [
+        x.strip()
+        for x in preferred_keywords.split(",")
+        if x.strip()
+    ]
 
     preferred_total = (
-        len(preferred_industries)
-        + len(preferred_strategies)
+        len(preferred_locations)
+        + len(preferred_industries)
         + len(preferred_skills)
-        + len([
-            x.strip()
-            for x in preferred_keywords.split(",")
-            if x.strip()
-        ])
+        + len(preferred_strategies)
+        + (1 if preferred_years > 0 else 0)
+        + len(preferred_keywords_list)
     )
 
     filtered = filtered.copy()
 
     # Handle zero search results without raising a pandas error.
+
     if filtered.empty:
+
         filtered["match_reasons"] = pd.Series(
             index=filtered.index,
             dtype="object"
         )
+
         filtered["match_score"] = pd.Series(
             index=filtered.index,
             dtype="int64"
         )
+
     else:
+
         filtered["match_reasons"] = filtered.apply(
             get_preferred_matches,
             axis=1
         )
 
-        filtered["match_score"] = filtered["match_reasons"].apply(len)
+        filtered["match_score"] = (
+            filtered["match_reasons"].apply(len)
+        )
 
-    # Sort by relevance, then candidate name
+    # SORT BY PREFERRED MATCHES, THEN CANDIDATE NAME
 
     filtered = filtered.sort_values(
         ["match_score", "name"],
@@ -815,13 +898,15 @@ if search_mode == "Search by requisition":
         st.markdown(f"### Results for: {job_title}")
 
     st.caption(
-        "Candidates meeting all selected must-have criteria, "
+        "Candidates meeting all selected required qualifications, "
         "sorted by preferred qualifications matched."
     )
 
 else:
 
-    # GENERAL EXPLORATION FILTERS
+    # --------------------------------------------------
+    # GENERAL CANDIDATE EXPLORATION FILTERS
+    # --------------------------------------------------
 
     if selected_locations:
 
