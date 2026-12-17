@@ -26,12 +26,12 @@ st.caption("Search, explore, and evaluate candidate profiles.")
 RESUME_DIR = Path("resumes")
 
 possible_json_paths = [
-    RESUME_DIR / "parsed_resumes_finala.json",
-    Path("parsed_resumes_finala.json"),
-    RESUME_DIR / "parsed_resumes_v3a.json",
-    Path("parsed_resumes_v3a.json"),
-    RESUME_DIR / "parsed_resumesa.json",
-    Path("parsed_resumesa.json")
+    RESUME_DIR / "parsed_resumes_final.json",
+    Path("parsed_resumes_final.json"),
+    RESUME_DIR / "parsed_resumes_v3.json",
+    Path("parsed_resumes_v3.json"),
+    RESUME_DIR / "parsed_resumes.json",
+    Path("parsed_resumes.json")
 ]
 
 DATA_FILE = next(
@@ -59,7 +59,7 @@ def load_resumes(json_path):
 if DATA_FILE is None:
     st.error(
         "Could not find a parsed resume JSON file. "
-        "Expected parsed_resumes_v3a.json or parsed_resumesa.json "
+        "Expected parsed_resumes_v3.json or parsed_resumes.json "
         "in the project folder or resumes folder."
     )
     st.stop()
