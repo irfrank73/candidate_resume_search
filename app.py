@@ -939,6 +939,32 @@ else:
                         f"**Current Title:** {candidate.get('title') or 'Not available'}"
                     )
 
+                # Industries
+                st.markdown("#### Industries")
+
+                industries = candidate.get("industries", [])
+
+                if industries:
+                    st.write(
+                        ", ".join(str(industry) for industry in industries)
+                    )
+                else:
+                    st.write("No industry information available.")
+
+                # Investment strategies
+                st.markdown("#### Investment Strategies")
+
+                strategies = candidate.get("strategies", [])
+
+                if strategies:
+                    st.write(
+                        ", ".join(str(strategy) for strategy in strategies)
+                    )
+                else:
+                    st.write(
+                        "No investment strategy information available."
+                    )
+
                 # Professional summary
                 summary = candidate.get("summary")
 
@@ -993,32 +1019,6 @@ else:
                     st.write(", ".join(str(skill) for skill in skills))
                 else:
                     st.write("No skills available.")
-
-                # Industries
-                st.markdown("#### Industries")
-
-                industries = candidate.get("industries", [])
-
-                if industries:
-                    st.write(
-                        ", ".join(str(industry) for industry in industries)
-                    )
-                else:
-                    st.write("No industry information available.")
-
-                # Investment strategies
-                st.markdown("#### Investment Strategies")
-
-                strategies = candidate.get("strategies", [])
-
-                if strategies:
-                    st.write(
-                        ", ".join(str(strategy) for strategy in strategies)
-                    )
-                else:
-                    st.write(
-                        "No investment strategy information available."
-                    )
 
                 # Certifications
                 st.markdown("#### Certifications")
